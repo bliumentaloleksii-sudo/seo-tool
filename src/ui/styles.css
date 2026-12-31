@@ -1,6 +1,4 @@
-@import '@fontsource/ibm-plex-sans-condensed/400.css';
-@import '@fontsource/ibm-plex-sans-condensed/600.css';
-@import '@fontsource/ibm-plex-sans-condensed/700.css';
+@import '@fontsource-variable/roboto-condensed';
 @import '@fontsource/ibm-plex-mono/400.css';
 @import '@fontsource/ibm-plex-mono/600.css';
 
@@ -13,7 +11,7 @@
   --marker: #d9f25c;
   --bad: #b0271c;
   --mono: 'IBM Plex Mono', ui-monospace, monospace;
-  font: 16px/1.4 'IBM Plex Sans Condensed', system-ui, sans-serif;
+  font: 17px/1.4 'Roboto Condensed Variable', system-ui, sans-serif;
   color: var(--ink);
   background: var(--desk);
 }
@@ -48,6 +46,7 @@ fieldset input:focus-visible + span { outline: 3px solid var(--green); outline-o
 .plain-button[aria-pressed='true'] { background: var(--marker); border-color: var(--ink); color: var(--ink); }
 .plain-button:disabled { color: #6d7b74; cursor: not-allowed; background: transparent; }
 
+.columns > * { min-width: 0; }
 .columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; align-items: start; }
 .columns.with-card { grid-template-columns: minmax(0, 1.25fr) minmax(360px, 1fr); }
 .count { color: var(--muted); font-size: 0.92rem; margin-bottom: 6px; }
@@ -105,11 +104,12 @@ td.star button[aria-pressed='true'] { color: var(--green); }
   .long, th.intent, td.intent { display: none; }
   .short { display: inline; }
   .intent-below { display: block; color: var(--muted); font-size: 0.82rem; line-height: 1.1; }
-  th button { padding: 8px 4px; font-size: 0.88rem; }
+  th button { padding: 8px 3px; font-size: 0.86rem; }
+  th.star { width: 34px; }
   .arrow { width: auto; }
-  td { padding: 5px 4px; }
+  td { padding: 5px 3px; }
   td.number { font-size: 0.86rem; }
-  td.score { width: 4.2rem; }
+  td.score { width: 3.4rem; }
   td.star, td.star button { width: 34px; }
   fieldset span { padding: 9px 9px; }
   .card { padding: 16px 14px; }

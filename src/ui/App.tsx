@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
+import { toCsv } from '../domain/csv'
 import { DEFAULT_SORT, filterKeywords, INTENTS, score, sortKeywords, type Intent, type Keyword } from '../domain/keyword'
 import { DemoKeywordSource, type KeywordSource } from '../domain/keywordSource'
+import { loadList, saveList } from '../storage/listStore'
+import { DamageNotice } from './DamageNotice'
 import { KeywordCard, type PageDraft } from './KeywordCard'
 import { KeywordTable } from './KeywordTable'
 import './styles.css'
 
+export const FAVORITES_KEY = 'seo.favorites'
+const isText = (value: unknown): value is string => typeof value === 'string'
 const demoSource = new DemoKeywordSource()
 
 export function App({ source = demoSource }: { source?: KeywordSource }) {
@@ -16,6 +21,10 @@ export function App({ source = demoSource }: { source?: KeywordSource }) {
 
   const [selectedText, setSelectedText] = useState<string>()
   const [draft, setDraft] = useState<PageDraft>({ title: '', meta: '' })
+  const [saved] = useState(() => loadList(FAVORITES_KEY, isText))
+  const [favorites, setFavorites] = useState(() => new Set(saved.items))
+  const [onlyFavorites, setOnlyFavorites] = useState(false)
+  const [saveFailed, setSaveFailed] = useState(false)
   const cardRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -25,6 +34,8 @@ export function App({ source = demoSource }: { source?: KeywordSource }) {
   }, [source])
 
   const visible = sortKeywords(filterKeywords(keywords ?? [], query, intent), sort)
+    .filter((k) => !onlyFavorites || favorites.has(k.text))
+  const favoriteKeywords = sortKeywords(keywords ?? [], sort).filter((k) => favorites.has(k.text))
 
   const selected = keywords?.find((k) => k.text === selectedText)
 
@@ -39,6 +50,23 @@ export function App({ source = demoSource }: { source?: KeywordSource }) {
   function reset() {
     setQuery('')
     setIntent('усі')
+    setOnlyFavorites(false)
+  }
+
+  function toggleFavorite(text: string) {
+    const next = new Set(favorites)
+    if (!next.delete(text)) next.add(text)
+    setFavorites(next)
+    setSaveFailed(!saveList(FAVORITES_KEY, [...next]))
+  }
+
+  function exportCsv() {
+    const url = URL.createObjectURL(new Blob([toCsv(favoriteKeywords)], { type: 'text/csv;charset=utf-8' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'обрані-слова.csv'
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
   return (
@@ -61,7 +89,11 @@ export function App({ source = demoSource }: { source?: KeywordSource }) {
             </label>
           ))}
         </fieldset>
+        <button className="plain-button" aria-pressed={onlyFavorites} onClick={() => setOnlyFavorites(!onlyFavorites)}>★ Лише обрані: {favoriteKeywords.length}</button>
+        <button className="plain-button" disabled={favoriteKeywords.length === 0} onClick={exportCsv}>Завантажити обрані в CSV</button>
       </div>
+      <DamageNotice name="Обране" damage={saved.damage} />
+      {saveFailed && <div className="notice" role="alert"><p>Браузер не зберіг обране: бракує місця або сховище вимкнено. Після перезавантаження зміни зникнуть.</p></div>}
       <main className={selected ? 'columns with-card' : 'columns'}>
         <section aria-label="Список слів" className="list">
           {failed && <div className="empty" role="alert"><h2>Не вдалося завантажити слова</h2><p>Перезавантажте сторінку, щоб спробувати ще раз.</p></div>}
@@ -70,12 +102,13 @@ export function App({ source = demoSource }: { source?: KeywordSource }) {
           )}
           {visible.length > 0 && (
             <KeywordTable keywords={visible} query={query} sort={sort} onSort={setSort}
-              topScore={Math.max(...keywords!.map(score))} selected={selectedText} onSelect={setSelectedText} />
+              topScore={Math.max(...keywords!.map(score))} selected={selectedText} onSelect={setSelectedText}
+              favorites={favorites} onToggleFavorite={toggleFavorite} />
           )}
           {keywords && visible.length === 0 && (
             <div className="empty">
-              <h2>Нічого не знайдено</h2>
-              <p>{query.trim() ? `Немає слів із «${query.trim()}». Спробуйте коротшу частину, наприклад «кав».` : 'За цими умовами слів немає.'}</p>
+              <h2>{onlyFavorites && favoriteKeywords.length === 0 ? 'Обраних слів ще немає' : 'Нічого не знайдено'}</h2>
+              <p>{onlyFavorites && favoriteKeywords.length === 0 ? 'Натисніть зірочку біля слова, щоб додати його сюди.' : query.trim() ? `Немає слів із «${query.trim()}». Спробуйте коротшу частину, наприклад «кав».` : 'За цими умовами слів немає.'}</p>
               <button onClick={reset}>Скинути пошук і фільтри</button>
             </div>
           )}

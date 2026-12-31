@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
-import { App } from './App'
+import { describe, expect, it, vi } from 'vitest'
+import { App, FAVORITES_KEY } from './App'
 
 async function open() {
   const view = render(<App />)
@@ -57,5 +57,31 @@ describe('таблиця', () => {
     render(<App source={{ isDemo: false, load: () => Promise.reject(new Error('немає мережі')) }} />)
     expect((await screen.findByRole('alert')).textContent).toContain('Не вдалося завантажити слова')
     expect(screen.queryByText('Демонстраційні дані.')).toBeNull()
+  })
+})
+
+describe('обране', () => {
+  it('переживає перезавантаження і потрапляє в CSV', async () => {
+    const { user, unmount } = await open()
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Завантажити обрані в CSV' }).disabled).toBe(true)
+    await user.click(screen.getByRole('button', { name: 'В обраному: рецепт сирників' }))
+    unmount()
+
+    await open()
+    await user.click(screen.getByRole('button', { name: /Лише обрані: 1/ }))
+    expect(screen.getAllByRole('row')).toHaveLength(2)
+
+    let blob: Blob | undefined
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (b: Blob) => { blob = b; return 'blob:x' }, revokeObjectURL: () => {} }))
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    await user.click(screen.getByRole('button', { name: 'Завантажити обрані в CSV' }))
+    expect(click).toHaveBeenCalledOnce()
+    expect(blob!.size).toBeGreaterThan(0)
+    click.mockRestore()
+  })
+  it('про пошкоджені дані повідомляє', async () => {
+    localStorage.setItem(FAVORITES_KEY, 'не json')
+    await open()
+    expect(screen.getByRole('alert').textContent).toContain('пошкоджено')
   })
 })
