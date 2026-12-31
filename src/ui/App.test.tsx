@@ -41,6 +41,18 @@ describe('таблиця', () => {
     await user.click(screen.getByRole('button', { name: 'Скинути пошук і фільтри' }))
     expect(screen.getAllByRole('row')).toHaveLength(39)
   })
+  it('картка: ідея заголовка переноситься в перевірку, введене лишається для іншого слова', async () => {
+    const { user } = await open()
+    await user.click(screen.getByRole('button', { name: 'кава в зернах' }))
+    expect(screen.getByRole('region', { name: 'Картка слова кава в зернах' }).textContent).toContain('kava-v-zernakh')
+    await user.click(screen.getAllByRole('button', { name: /^Перевірити/ })[0]!)
+    expect(screen.getByText('Перевірка сторінки: 3 із 5')).toBeTruthy()
+    await user.click(screen.getByLabelText('Мета-опис'))
+    await user.paste('Свіжа кава в зернах із доставкою по Україні. Обсмажуємо щотижня й допомагаємо обрати смак.')
+    expect(screen.getByText('Перевірка сторінки: 5 із 5')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'рецепт сирників' }))
+    expect(screen.getByText('Перевірка сторінки: 2 із 5')).toBeTruthy()
+  })
   it('повідомляє, якщо джерело даних недоступне', async () => {
     render(<App source={{ isDemo: false, load: () => Promise.reject(new Error('немає мережі')) }} />)
     expect((await screen.findByRole('alert')).textContent).toContain('Не вдалося завантажити слова')

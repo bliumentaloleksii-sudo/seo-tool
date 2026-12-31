@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { DEFAULT_SORT, filterKeywords, INTENTS, score, sortKeywords, type Intent, type Keyword } from '../domain/keyword'
 import { DemoKeywordSource, type KeywordSource } from '../domain/keywordSource'
+import { KeywordCard, type PageDraft } from './KeywordCard'
 import { KeywordTable } from './KeywordTable'
 import './styles.css'
 
@@ -13,6 +14,10 @@ export function App({ source = demoSource }: { source?: KeywordSource }) {
   const [intent, setIntent] = useState<Intent | 'усі'>('усі')
   const [sort, setSort] = useState(DEFAULT_SORT)
 
+  const [selectedText, setSelectedText] = useState<string>()
+  const [draft, setDraft] = useState<PageDraft>({ title: '', meta: '' })
+  const cardRef = useRef<HTMLDivElement>(null)
+
   useEffect(() => {
     let active = true
     source.load().then((loaded) => active && setKeywords(loaded), () => active && setFailed(true))
@@ -20,6 +25,16 @@ export function App({ source = demoSource }: { source?: KeywordSource }) {
   }, [source])
 
   const visible = sortKeywords(filterKeywords(keywords ?? [], query, intent), sort)
+
+  const selected = keywords?.find((k) => k.text === selectedText)
+
+  // Картка може бути нижче за таблицю, тому після вибору переходимо до неї.
+  useEffect(() => {
+    if (selectedText === undefined) return
+    const card = cardRef.current
+    card?.querySelector('h2')?.focus({ preventScroll: true })
+    if (card && card.getBoundingClientRect().top > window.innerHeight * 0.6) card.scrollIntoView?.({ block: 'start' })
+  }, [selectedText])
 
   function reset() {
     setQuery('')
@@ -47,15 +62,15 @@ export function App({ source = demoSource }: { source?: KeywordSource }) {
           ))}
         </fieldset>
       </div>
-      <main className="columns">
+      <main className={selected ? 'columns with-card' : 'columns'}>
         <section aria-label="Список слів" className="list">
           {failed && <div className="empty" role="alert"><h2>Не вдалося завантажити слова</h2><p>Перезавантажте сторінку, щоб спробувати ще раз.</p></div>}
           {keywords && (
-            <p className="count" role="status">Показано {visible.length} із {keywords.length}. Оцінка = частотність / (складність + 10)</p>
+            <p className="count" role="status">Показано {visible.length} із {keywords.length}. Оцінка = частотність / (складність + 10). Натисніть слово, щоб відкрити картку.</p>
           )}
           {visible.length > 0 && (
             <KeywordTable keywords={visible} query={query} sort={sort} onSort={setSort}
-              topScore={Math.max(...keywords!.map(score))} />
+              topScore={Math.max(...keywords!.map(score))} selected={selectedText} onSelect={setSelectedText} />
           )}
           {keywords && visible.length === 0 && (
             <div className="empty">
@@ -65,6 +80,7 @@ export function App({ source = demoSource }: { source?: KeywordSource }) {
             </div>
           )}
         </section>
+        {selected && <div ref={cardRef}><KeywordCard key={selected.text} keyword={selected} draft={draft} onDraft={setDraft} /></div>}
       </main>
     </div>
   )
