@@ -1,1 +1,71 @@
-export function App() { return <h1>Ключові слова</h1> }
+import { useEffect, useState } from 'react'
+import { DEFAULT_SORT, filterKeywords, INTENTS, score, sortKeywords, type Intent, type Keyword } from '../domain/keyword'
+import { DemoKeywordSource, type KeywordSource } from '../domain/keywordSource'
+import { KeywordTable } from './KeywordTable'
+import './styles.css'
+
+const demoSource = new DemoKeywordSource()
+
+export function App({ source = demoSource }: { source?: KeywordSource }) {
+  const [keywords, setKeywords] = useState<Keyword[]>()
+  const [failed, setFailed] = useState(false)
+  const [query, setQuery] = useState('')
+  const [intent, setIntent] = useState<Intent | 'усі'>('усі')
+  const [sort, setSort] = useState(DEFAULT_SORT)
+
+  useEffect(() => {
+    let active = true
+    source.load().then((loaded) => active && setKeywords(loaded), () => active && setFailed(true))
+    return () => { active = false }
+  }, [source])
+
+  const visible = sortKeywords(filterKeywords(keywords ?? [], query, intent), sort)
+
+  function reset() {
+    setQuery('')
+    setIntent('усі')
+  }
+
+  return (
+    <div className="page">
+      <header>
+        <h1>Ключові слова</h1>
+        {source.isDemo && <p className="demo"><strong>Демонстраційні дані.</strong> Числа вигадані, розрахунки справжні.</p>}
+      </header>
+      <div className="filters">
+        <div className="search">
+          <label htmlFor="query">Пошук за частиною слова</label>
+          <input id="query" type="search" value={query} placeholder="зерн" onChange={(e) => setQuery(e.target.value)} />
+        </div>
+        <fieldset>
+          <legend>Намір</legend>
+          {(['усі', ...INTENTS] as const).map((value) => (
+            <label key={value}>
+              <input type="radio" name="intent" checked={intent === value} onChange={() => setIntent(value)} />
+              <span>{value}</span>
+            </label>
+          ))}
+        </fieldset>
+      </div>
+      <main className="columns">
+        <section aria-label="Список слів" className="list">
+          {failed && <div className="empty" role="alert"><h2>Не вдалося завантажити слова</h2><p>Перезавантажте сторінку, щоб спробувати ще раз.</p></div>}
+          {keywords && (
+            <p className="count" role="status">Показано {visible.length} із {keywords.length}. Оцінка = частотність / (складність + 10)</p>
+          )}
+          {visible.length > 0 && (
+            <KeywordTable keywords={visible} query={query} sort={sort} onSort={setSort}
+              topScore={Math.max(...keywords!.map(score))} />
+          )}
+          {keywords && visible.length === 0 && (
+            <div className="empty">
+              <h2>Нічого не знайдено</h2>
+              <p>{query.trim() ? `Немає слів із «${query.trim()}». Спробуйте коротшу частину, наприклад «кав».` : 'За цими умовами слів немає.'}</p>
+              <button onClick={reset}>Скинути пошук і фільтри</button>
+            </div>
+          )}
+        </section>
+      </main>
+    </div>
+  )
+}
